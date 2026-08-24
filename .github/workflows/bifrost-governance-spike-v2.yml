@@ -1,0 +1,49 @@
+name: Bifrost Governance Spike v2
+
+on:
+  push:
+    branches:
+      - tmp/bifrost-spike-20260824
+    paths:
+      - .github/workflows/bifrost-governance-spike-v2.yml
+  pull_request:
+    branches:
+      - master
+    paths:
+      - .github/workflows/bifrost-governance-spike-v2.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  governance-spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Account for Bifrost async logging batch interval
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('bifrost-spike/run_governance_spike.py')
+          s = p.read_text()
+          needle = '    except Exception as e:\n'
+          replacement = '        # Logging is intentionally asynchronous; wait past the default 5s batch interval before shutdown.\n        time.sleep(7)\n    except Exception as e:\n'
+          if needle not in s:
+              raise SystemExit('patch anchor not found')
+          p.write_text(s.replace(needle, replacement, 1))
+          PY
+      - name: Execute Bifrost v1.6.11 governance spike
+        run: python3 bifrost-spike/run_governance_spike.py
+      - name: Upload governance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bifrost-governance-spike-v2-evidence
+          path: bifrost-governance-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
