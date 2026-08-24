@@ -1,0 +1,38 @@
+name: Temporary Bifrost Spike
+
+on:
+  push:
+    branches:
+      - tmp/bifrost-spike-20260824
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Runtime versions
+        run: |
+          python3 --version
+          node --version
+          npm --version
+      - name: Execute Bifrost v1.6.11 spike
+        run: python3 bifrost-spike/run_spike.py
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bifrost-spike-evidence
+          path: bifrost-spike-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
